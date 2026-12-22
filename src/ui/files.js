@@ -156,7 +156,11 @@ class FileLine {
     if (!fine) return;
     const job = { id, files: files.map(({ name, size }) => ({ name, size })), size: total(files), done: 0, card: new Card(), accepted: false, last: null };
     this.incoming.set(id, job);
-    if (this.trusted) { this.accept(job); return; }
+    if (this.trusted) {
+      api.notify(`${this.owner.name} is sending ${describe(files)}`, `${sizeText(job.size)}, to the Homecast folder in Downloads.`);
+      this.accept(job);
+      return;
+    }
     const rest = document.createElement('label');
     rest.className = 'check';
     const box = Object.assign(document.createElement('input'), { type: 'checkbox' });
@@ -166,7 +170,7 @@ class FileLine {
       ['Decline', () => this.stopReceiving(job, 'declined')],
       ['Accept', () => { this.trusted = this.trusted || box.checked; this.accept(job); }, 'primary'],
     ]);
-    api.notify(`${this.owner.name} wants to send ${describe(files)}`, 'Open Homecast to accept or decline.');
+    api.notify(`${this.owner.name} shared ${describe(files)} with you`, `${sizeText(job.size)}. Open Homecast to accept or decline.`);
   }
 
   async accept(job) {
@@ -232,6 +236,7 @@ class FileLine {
       this.outgoing.delete(out.id);
       out.card.set(`Sent ${describe(out.files)}`, `${sizeText(out.size)}, saved on ${this.owner.name}.`, [['Close', () => out.card.close()]]);
       out.card.close(8000);
+      api.notify(`Sent ${describe(out.files)}`, `Saved on ${this.owner.name}.`);
     } else if (m.t === 'cancel') {
       if (out) this.stopSending(out, typeof m.reason === 'string' && Object.hasOwn(STOPPED, m.reason) ? m.reason : 'cancelled', false);
       if (job) this.stopReceiving(job, m.reason === 'read' ? 'read' : 'cancelled', true);
@@ -255,6 +260,7 @@ class FileLine {
       if (job.next === job.files.length) {
         this.incoming.delete(job.id);
         this.tell({ t: 'complete', id: job.id });
+        api.notify(`Download complete: ${describe(job.files)}`, `From ${this.owner.name}. Click to show it in the folder.`, job.last);
         job.card.set(`Received ${describe(job.files)}`, `${sizeText(job.size)} from ${this.owner.name}, in the Homecast folder in Downloads.`, [
           ['Close', () => job.card.close()], ['Show in folder', () => { api['file-show'](job.last); job.card.close(); }, 'primary']]);
       }

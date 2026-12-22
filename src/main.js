@@ -6,6 +6,7 @@ const path = require('path');
 const { Net } = require('./net');
 const displays = require('./displays');
 const received = require('./received-files');
+const updater = require('./updater');
 
 // Low-delay streaming: real local addresses, no throttling when minimised.
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns,CalculateNativeWinOcclusion');
@@ -22,6 +23,7 @@ let net;
 let settings;
 let capture = null; // what the next screen capture may take: { sourceId, sound }
 let awake = null;
+const notes = new Set();
 
 const file = () => path.join(app.getPath('userData'), 'settings.json');
 const PASSWORD_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -100,6 +102,7 @@ async function start() {
     } catch { done({}); }
   });
 
+  updater.init((state) => tell('update', state));
   handlers();
   let trouble = null;
   await net.start().catch((error) => { trouble = error; });
@@ -195,14 +198,19 @@ function handlers() {
     // Chromium only starts a capture shortly after a click; adding a display can take longer than that.
     await win.webContents.executeJavaScript('0', true);
   });
-  on('notify', (title, body) => {
-    if (win.isFocused()) return;
-    win.flashFrame(true);
+  on('notify', (title, body, fileId) => {
+    if (!win.isFocused()) win.flashFrame(true);
     if (!Notification.isSupported()) return;
     const note = new Notification({ title: String(title).slice(0, 200), body: String(body).slice(0, 200) });
-    note.on('click', () => { if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
+    notes.add(note); // kept, or clicking it later would do nothing
+    note.on('close', () => notes.delete(note));
+    note.on('click', () => { notes.delete(note); if (fileId) { received.show(String(fileId)); return; } if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
     note.show();
   });
+  on('update-check', () => updater.check());
+  on('update-install', () => { updater.install(); });
+  on('update-cancel', () => updater.cancel());
+  on('update-page', () => updater.page());
   on('file-room', (bytes) => received.room(Number(bytes)));
   on('file-begin', (name, size) => received.begin(name, size));
   on('file-write', (id, data) => received.write(id, data));

@@ -1,6 +1,16 @@
 # Changelog
 
-## 1.2.0
+## 1.3.0
+
+- Homecast now updates itself. It looks for a new version when it opens and asks before updating.
+- New Updates button to check for a new version at any time.
+- Windows notifications when another PC shares files with you, when a download finishes, and when your files have been sent. Click a finished download to see it in its folder.
+- Send files between connected PCs, in both directions. Press **Send files**, or drag files onto the picture or onto a device in the list.
+- Received files go to the Homecast folder in Downloads and never replace an existing file.
+
+Install this version by hand on every PC. After that, updates arrive in the app. Windows may show "Windows protected your PC" for this install: choose **More info**, then **Run anyway**.
+
+## 1.2.0 (not published)
 
 - Send files between connected PCs, in both directions. Press **Send files**, or drag files onto the picture or onto a device in the list.
 - The other PC is asked first, and can accept everything until it disconnects. Files are saved in the Homecast folder in Downloads and never replace an existing file.

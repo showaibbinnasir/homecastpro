@@ -340,6 +340,7 @@ function stopViewing(reason) {
   if (isFull) api.fullscreen(false);
   api.dark(false);
   keepAwake();
+  offerUpdate(); // held back while watching
 }
 
 // ---------- hosting ----------
@@ -666,6 +667,7 @@ function removeGuest(sid, reason, quiet = false) {
   drawLive();
   keepAwake();
   if (!quiet) toast(`${guest.name} disconnected`);
+  offerUpdate();
 }
 
 $('stop-sharing').onclick = () => {

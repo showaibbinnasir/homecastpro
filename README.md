@@ -14,6 +14,8 @@ The first second display installs the [Virtual Display Driver](https://github.co
 
 To send files, press **Send files** while connected, or drag them onto the picture or onto a device in the list. They arrive in the Homecast folder in Downloads.
 
+Homecast looks for a new version when it opens and asks before updating itself. **Updates** at the top checks at any time.
+
 ## How it works
 
 | File | What it does |
@@ -23,6 +25,7 @@ To send files, press **Send files** while connected, or drag them onto the pictu
 | `src/main.js` | Windows, settings and permissions |
 | `src/ui/app.js` | The interface, and the encrypted WebRTC video and sound |
 | `src/ui/files.js` | Sends files over the same encrypted connection |
+| `src/updater.js` | Downloads and installs new versions from the GitHub releases |
 | `src/received-files.js` | Saves received files safely |
 | `driver/` | The unmodified signed display driver, its setup script and licences |
 
@@ -46,4 +49,4 @@ npm run test:windows  # installs a display driver: use a throwaway PC
 2. Add a `## 1.2.0` section to `CHANGELOG.md`. It becomes the release notes.
 3. Push to `main`.
 
-GitHub tests the app on Linux and real Windows, builds the installer, and publishes the release with a checksum. If a test fails, nothing is released. Pushes that don't change the version are only tested.
+GitHub tests the app on Linux and real Windows, builds the installer, and publishes the release with a checksum. Installed copies then offer the update. The pipeline also proves updating works: an older copy must update itself before the release, and again from GitHub after it. If a test fails, nothing is released. Pushes that don't change the version are only tested.

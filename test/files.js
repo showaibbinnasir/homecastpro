@@ -17,6 +17,16 @@ const make = (name, size) => { const file = path.join(dir, name); fs.writeFileSy
   const inbox = path.join(await A.app.evaluate(({ app }) => app.getPath('downloads')), 'Homecast');
   const mine = () => (fs.existsSync(inbox) ? fs.readdirSync(inbox).filter((f) => f.includes(tag)) : []);
   const parts = () => (fs.existsSync(inbox) ? fs.readdirSync(inbox).filter((f) => f.endsWith('.part')) : []);
+  // Notes every Windows notification the app shows, and still shows it.
+  for (const { app } of [A, B]) {
+    await app.evaluate(({ Notification }) => {
+      global.shown = [];
+      const show = Notification.prototype.show;
+      Notification.prototype.show = function record() { global.shown.push(this.title); this.on('failed', (_, error) => global.shown.push(`FAILED ${error}`)); return show.call(this); };
+    });
+  }
+  const canNotify = await A.app.evaluate(({ Notification }) => Notification.isSupported()); // not on a bare Linux machine
+  const shown = ({ app }) => app.evaluate(() => global.shown);
   await sleep(3500);
   const join = async () => {
     await v.click('.device');
@@ -37,6 +47,7 @@ const make = (name, size) => { const file = path.join(dir, name); fs.writeFileSy
   await fromViewer([small, empty, big]);
   await card(h, 'wants to send 3 files');
   await h.screenshot({ path: shot('files-offer.png') });
+  if (canNotify) check('notified that files were shared', (await shown(A)).includes('Study laptop shared 3 files with you'), JSON.stringify(await shown(A)));
   check('nothing is saved before Accept', mine().length === 0);
   const start = Date.now();
   await h.click('.transfer button:has-text("Accept")');
@@ -44,6 +55,9 @@ const make = (name, size) => { const file = path.join(dir, name); fs.writeFileSy
   await v.mouse.move(300, 300);
   await v.screenshot({ path: shot('files-sending.png') });
   await card(h, 'Received 3 files'); await card(v, 'Sent 3 files');
+  await sleep(300);
+  if (canNotify) check('notified when the download completes', (await shown(A)).includes('Download complete: 3 files') && !(await shown(A)).some((t) => t.startsWith('FAILED')), JSON.stringify(await shown(A)));
+  if (canNotify) check('sender is notified too', (await shown(B)).includes('Sent 3 files'));
   const seconds = (Date.now() - start) / 1000;
   check('contents arrive unchanged', [small, empty, big].every((f) => hash(f) === hash(path.join(inbox, path.basename(f)))), `150 MB in ${seconds.toFixed(1)} s`);
   await v.mouse.move(310, 310); await sleep(1200);

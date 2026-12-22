@@ -1,6 +1,6 @@
 {
   "name": "homecast",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
@@ -10,6 +10,7 @@
     "playwright": "^1.66.1"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "koffi": "^3.5.1",
     "ws": "^8.23.4"
   },
@@ -21,7 +22,9 @@
     "start": "electron .",
     "test:linux": "bash test/linux.sh",
     "test:windows": "node test/files.js && node test/windows.js",
-    "build": "electron-builder --win nsis --x64 --publish never"
+    "build": "node build/release-notes.js && electron-builder --win nsis --x64 --publish never",
+    "build:old": "electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=dist-old",
+    "test:update": "node test/update.js"
   },
   "build": {
     "appId": "app.homecast.desktop",
@@ -45,11 +48,14 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "differentialPackage": false,
       "artifactName": "Homecast-Setup-${version}.${ext}",
       "include": "build/installer.nsh"
     },
-    "publish": null,
+    "publish": {
+      "provider": "github",
+      "owner": "showaibbinnasir",
+      "repo": "homecastpro"
+    },
     "extraResources": [
       {
         "from": "driver",

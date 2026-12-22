@@ -35,7 +35,7 @@ jobs:
   windows:
     name: Windows build and tests
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
@@ -43,6 +43,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
+      - name: Build the same app as an old version, to test updating
+        run: npm run build:old
 
       - name: Install it like a user would
         shell: pwsh
@@ -76,11 +78,27 @@ jobs:
           for ($i = 0; $i -lt 30 -and (Test-Path $env:HOMECAST_EXE); $i++) { Start-Sleep 1 }
           if (Test-Path $env:HOMECAST_EXE) { throw 'Homecast is still installed' }
 
+      - name: An old copy updates itself
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item dist-old/Homecast-Setup-0.0.1.exe).FullName /S -Wait
+          npm run test:update
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with: { name: screenshots-windows, path: test/output, if-no-files-found: ignore }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with: { name: installer, path: dist/Homecast-Setup-*.exe, if-no-files-found: error }
+        with:
+          name: installer
+          # latest.yml is what installed copies read to find the newest version.
+          path: |
+            dist/Homecast-Setup-*.exe
+            dist/Homecast-Setup-*.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: old-installer, path: dist-old/Homecast-Setup-0.0.1.exe, if-no-files-found: error, retention-days: 3 }
 
   release:
     name: Release
@@ -90,6 +108,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      new: ${{ steps.version.outputs.new }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -113,7 +133,30 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          awk -v v="## $VERSION" 'index($0, "## ") == 1 { on = ($0 == v); next } on' CHANGELOG.md > notes.md
-          grep -q '[^[:space:]]' notes.md || { echo "Add a '## $VERSION' section to CHANGELOG.md first."; exit 1; }
+          node build/release-notes.js
+          for f in "Homecast-Setup-$VERSION.exe" "Homecast-Setup-$VERSION.exe.blockmap" latest.yml; do test -s "release/$f"; done
+          grep -qx "version: $VERSION" release/latest.yml
           (cd release && sha256sum *.exe > SHA256SUMS.txt)
-          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "Homecast $VERSION" --notes-file notes.md
+          # Uploaded as a draft first, so installed copies never see a half-finished release.
+          gh release create "v$VERSION" release/* --draft --target "$GITHUB_SHA" --title "Homecast $VERSION" --notes-file build/release-notes.md
+          gh release edit "v$VERSION" --draft=false --latest
+
+  verify:
+    name: An old copy updates from GitHub
+    needs: release
+    if: needs.release.outputs.new
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: old-installer, path: old }
+      - shell: pwsh
+        run: |
+          Start-Process (Get-Item old/Homecast-Setup-0.0.1.exe).FullName /S -Wait
+          $env:HOMECAST_EXE = "$env:LOCALAPPDATA\Programs\homecast\Homecast.exe"
+          npm run test:update -- --github
