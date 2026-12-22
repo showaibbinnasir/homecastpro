@@ -26,7 +26,7 @@ function drawUpdate() {
   $('updates-open').classList.toggle('new', state === 'available');
   $('updates-open').textContent = state === 'available' ? 'Update available' : 'Updates';
   $('updates-current').textContent = `You have Homecast ${current}.`;
-  $('updates-status').textContent = !update.supported ? 'Updates work in the installed Windows app.' : {
+  $('updates-status').textContent = !update.supported ? WORDS.unsupported : {
     idle: '', checking: 'Checking for a new version.', latest: 'This is the newest version.',
     available: `Homecast ${version} is available.`, downloading: `Downloading Homecast ${version}.`, installing: 'Installing the update.',
     error: 'Could not check for updates. Check the internet connection, then try again.',
@@ -41,7 +41,7 @@ function drawUpdate() {
   $('update-notes').replaceChildren(...noteLines(update.notes || '').map((l) => Object.assign(document.createElement('li'), { textContent: l })));
   $('update-progress').hidden = !loading;
   $('update-bar').value = state === 'installing' ? 1 : update.size ? update.done / update.size : 0;
-  $('update-text').textContent = state === 'installing' ? 'Installing. Homecast will close and open again by itself.'
+  $('update-text').textContent = state === 'installing' ? WORDS.installing
     : update.size ? `${sizeText(update.done)} of ${sizeText(update.size)}` : 'Starting the download.';
   $('update-error').hidden = state !== 'error';
   $('update-now').hidden = loading;

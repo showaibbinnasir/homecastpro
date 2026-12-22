@@ -1,5 +1,11 @@
-const $ = (id) => document.getElementById(id);
 const api = window.homecast;
+
+// Words files.js and updates.js use that differ between the PC and the phone.
+const WORDS = {
+  saves: 'Saves to the Homecast folder in Downloads.', saved: 'in the Homecast folder in Downloads', show: 'Show in folder',
+  drop: 'Click to show it in the folder.', installing: 'Installing. Homecast will close and open again by itself.',
+  unsupported: 'Updates work in the installed Windows app.',
+};
 
 const QUALITY = {
   smooth: { height: 1080, fps: 60, bitrate: 16e6 },
@@ -9,39 +15,6 @@ const QUALITY = {
 
 let me = null;
 let devices = [];
-let toastTimer;
-
-function toast(message) {
-  $('toast').textContent = message;
-  $('toast').classList.add('on');
-  // A modal dialog covers the page, so the message is announced but may sit behind it.
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('toast').classList.remove('on'), 5000);
-}
-
-// ---------- each PC gets its own small landscape, always the same for that PC ----------
-const SCENES = [
-  ['#ff8a5b', '#ffd166', '#7a2e4d', '#3c1a3d'], ['#5ec2d8', '#fff1b8', '#1f6f78', '#123f4d'],
-  ['#8f7ae6', '#ffb3c7', '#4a3aa0', '#271f63'], ['#7fcf8f', '#fff6c2', '#2b7a4b', '#174a35'],
-  ['#ff9fb2', '#fff0d9', '#c04a6b', '#6f2447'], ['#4f8ef0', '#ffe08a', '#2450a8', '#142c66'],
-];
-function monitor(id) {
-  let h = 7;
-  for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const [sky, sun, near, front] = SCENES[h % SCENES.length];
-  const x = 30 + (h >>> 5) % 110;
-  const a = 45 + (h >>> 9) % 25;
-  const b = 50 + (h >>> 13) % 25;
-  const el = document.createElement('div');
-  el.className = 'screen';
-  el.style.setProperty('--glow', `${sky}b0`);
-  el.innerHTML = `<div class="glass"><svg viewBox="0 0 172 102" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="172" height="102" fill="${sky}"/><circle cx="${x}" cy="38" r="17" fill="${sun}"/>
-    <path d="M0 ${a} Q45 ${a - 28} 90 ${b} T172 ${a} V102 H0Z" fill="${near}"/>
-    <path d="M0 ${b + 26} Q60 ${b + 2} 110 ${a + 26} T172 ${b + 16} V102 H0Z" fill="${front}"/></svg></div>`;
-  return el;
-}
-
 // ---------- home ----------
 function drawDevices() {
   $('empty').hidden = devices.length > 0;
@@ -153,6 +126,7 @@ async function connect(device, password, remember) {
   $('waiting-title').textContent = `Waiting for ${result.name}`;
   $('waiting-text').textContent = 'Someone there needs to press Allow.';
   startViewing(result);
+  api.send(result.sid, { t: 'want', value: 'screen' });
   api.send(result.sid, { t: 'screen', ...result.size }); // so a second display can match this screen
 }
 function cancelWaiting() {
@@ -207,22 +181,6 @@ function finish(which, message) {
   if (view !== which) return;
   stopViewing('ended');
   if (message) toast(message);
-}
-
-// Asks the sender for stereo sound and a fast start instead of a slow quality ramp.
-function tuneAnswer(sdp) {
-  const formats = {};
-  for (const m of sdp.matchAll(/^a=rtpmap:(\d+) ([\w-]+)\//gm)) formats[m[1]] = m[2].toUpperCase();
-  const extra = (pt) => (formats[pt] === 'OPUS' ? 'stereo=1;sprop-stereo=1;maxaveragebitrate=192000'
-    : ['H264', 'VP8', 'VP9', 'AV1'].includes(formats[pt]) ? 'x-google-start-bitrate=8000' : '');
-  const seen = new Set();
-  let out = sdp.replace(/^a=fmtp:(\d+) (.*?)\r?$/gm, (line, pt, rest) => {
-    seen.add(pt);
-    return extra(pt) ? `a=fmtp:${pt} ${rest};${extra(pt)}\r` : line;
-  });
-  out = out.replace(/^a=rtpmap:(\d+) .*$/gm, (line, pt) => (extra(pt) && !seen.has(pt)
-    ? `${line.replace(/\r$/, '')}\r\na=fmtp:${pt} ${extra(pt)}${line.endsWith('\r') ? '\r' : ''}` : line));
-  return out;
 }
 
 async function viewerMessage(message) {
@@ -349,6 +307,7 @@ function stopViewing(reason) {
 const guests = new Map(); // sid -> guest
 const captures = new Map(); // sourceId -> { stream, users, tallest }, shared by guests showing the same screen
 const screenSizes = new Map(); // sid -> size of that device's own screen
+const wants = new Map(); // sid -> what the device asked to do
 const requests = [];
 let asking = null;
 let countdownTimer;
@@ -384,11 +343,42 @@ $('driver-remove').onclick = async () => {
 };
 
 // ---------- the permission question ----------
+// A phone can connect just to share files, and ask for more later. Each of these is a separate yes:
+// 'screen' (a PC, which leaves the choice to this one), 'mirror', 'extend', 'files', and 'show' (its screen, here).
+const WANTS = ['screen', 'mirror', 'extend', 'files', 'show'];
+const isPlain = (want) => want === 'files' || want === 'show';
+
 api.on('request', (request) => {
   request.until = Date.now() + request.seconds * 1000;
-  requests.push(request);
-  nextRequest();
+  setTimeout(() => { // what it wants arrives just after the password is accepted
+    if (request.gone) return;
+    request.want = wants.get(request.sid) || 'screen';
+    requests.push(request);
+    nextRequest();
+  }, 250);
+  arriving.add(request);
+  setTimeout(() => arriving.delete(request), 300);
 });
+const arriving = new Set();
+
+// A device that is already connected asks for something more.
+function askLater(guest, want) {
+  if (!WANTS.includes(want) || want === 'screen') return;
+  if (want === 'files') { switchMode(guest, 'files'); return; } // only gives something up
+  if (want === 'show' && guest.mayShow) { api.send(guest.sid, { t: 'show-ok' }); return; }
+  if (want === guest.mode || guest.busy || asking?.sid === guest.sid || requests.some((r) => r.sid === guest.sid)) return;
+  const request = { sid: guest.sid, name: guest.name, want, later: true, until: Date.now() + 45000 };
+  requests.push(request);
+  setTimeout(() => {
+    const i = requests.indexOf(request);
+    if (i >= 0) requests.splice(i, 1);
+    else if (asking === request) closePermission();
+    else return;
+    api.send(request.sid, { t: 'denied', value: want, reason: 'unanswered' });
+  }, 45000);
+  api.attention();
+  nextRequest();
+}
 
 const pickedMode = () => document.querySelector('input[name=mode]:checked').value;
 
@@ -411,16 +401,23 @@ async function nextRequest() {
   if (asking || !requests.length) return;
   asking = requests.shift();
   const request = asking;
-  $('permission-title').textContent = `${request.name} wants to connect`;
-  $('permission-text').textContent = 'They entered the right password. Choose how to use their screen.';
-  document.querySelector('input[name=mode][value=mirror]').checked = true;
+  const { want, later, name } = request;
+  $('permission-title').textContent = want === 'show' ? `${name} wants to show its screen here`
+    : later ? `${name} wants to ${want === 'extend' ? 'be a second display' : 'see your screen'}` : `${name} wants to connect`;
+  $('permission-text').textContent = want === 'show' ? 'It opens in its own window, which you can close at any time.'
+    : want === 'files' ? 'It entered the right password. You can then send photos and files both ways. It can\'t see your screen unless you allow that separately.'
+      : later ? 'Choose how to use its screen.' : 'They entered the right password. Choose how to use their screen.';
+  document.querySelector(`input[name=mode][value=${want === 'extend' ? 'extend' : 'mirror'}]`).checked = true;
   $('screens').replaceChildren();
-  showMode();
+  const plain = isPlain(want);
+  $('modes').hidden = $('screens').hidden = $('permission-sound-row').hidden = plain;
+  if (plain) { $('extend-note').hidden = true; $('allow').disabled = false; } else showMode();
   $('permission').showModal();
   clearInterval(countdownTimer);
   const tick = () => { $('countdown').textContent = `${Math.max(0, Math.ceil((request.until - Date.now()) / 1000))} seconds to answer`; };
   tick();
   countdownTimer = setInterval(tick, 500);
+  if (plain) return;
   const [screens] = await Promise.all([api.screens().catch(() => []), refreshDriver()]);
   if (asking !== request) return;
   const chosen = screens.findIndex((s) => s.primary);
@@ -446,24 +443,37 @@ function closePermission() {
   setTimeout(nextRequest, 200);
 }
 
-$('deny').onclick = () => { if (asking) api.deny(asking.sid); closePermission(); };
+$('deny').onclick = () => {
+  if (asking?.later) api.send(asking.sid, { t: 'denied', value: asking.want, reason: 'denied' });
+  else if (asking) api.deny(asking.sid);
+  closePermission();
+};
 $('permission').oncancel = (event) => { event.preventDefault(); $('deny').click(); };
 $('allow').onclick = async () => {
   const request = asking;
   if (!request) return;
-  const mode = pickedMode();
+  const { want, later } = request;
+  const mode = isPlain(want) ? 'files' : pickedMode();
   const sourceId = document.querySelector('input[name=screen]:checked')?.value;
   const sound = $('permission-sound').checked;
   closePermission();
+  if (later) {
+    const known = guests.get(request.sid);
+    if (!known) return;
+    if (want === 'show') allowShow(known);
+    else switchMode(known, mode, { sourceId, sound });
+    return;
+  }
   if (!(await api.approve(request.sid))) return;
-  if (sound && !me.sound) await change({ sound: true });
-  const guest = { sid: request.sid, name: request.name, mode, sound, quality: 'smooth', ice: [], ready: false, busy: true };
+  if (mode !== 'files' && sound && !me.sound) await change({ sound: true });
+  const guest = { sid: request.sid, name: request.name, mode, sound, quality: 'smooth', ice: [], ready: false, busy: true, phone: want !== 'screen' };
   guests.set(guest.sid, guest);
   drawLive();
   try {
-    await usePicture(guest, mode, sourceId);
+    if (mode !== 'files') await usePicture(guest, mode, sourceId);
     if (!guests.has(guest.sid)) return;
     await openLine(guest);
+    if (want === 'show') allowShow(guest);
   } catch (error) {
     if (!guests.has(guest.sid)) return; // it disconnected while we were getting ready
     console.error(error);
@@ -510,6 +520,15 @@ function addDisplay(guest) {
 
 // Points a guest at a mirrored screen or its own display, then lets go of what it showed before.
 async function usePicture(guest, mode, sourceId) {
+  if (mode === 'files') {
+    await guest.sender.replaceTrack(null);
+    await guest.audioSender?.replaceTrack(null);
+    const old = { display: guest.display, capture: guest.capture, audio: guest.audio };
+    Object.assign(guest, { mode, display: null, capture: null, audio: null });
+    letGo(old);
+    api.send(guest.sid, { t: 'mode', value: 'files' });
+    return;
+  }
   let display = null;
   if (mode === 'extend') {
     api.send(guest.sid, { t: 'preparing' });
@@ -529,7 +548,7 @@ async function usePicture(guest, mode, sourceId) {
     Object.assign(guest, { mode, display, capture, audio, quality: mode === 'extend' ? 'sharp' : 'smooth' });
     drawSound(guest);
     letGo(old);
-    api.send(guest.sid, { t: 'mode', value: mode });
+    api.send(guest.sid, { t: 'mode', value: mode, sound: !!audio });
     if (guest.sender) tuneSender(guest);
   } catch (error) {
     letGo({ capture, display });
@@ -596,7 +615,8 @@ async function openLine(guest) {
     if (pc.connectionState === 'failed') removeGuest(sid, 'ended');
     if (pc.connectionState === 'disconnected') guest.lost = setTimeout(() => removeGuest(sid, 'ended'), 10000);
   };
-  const video = pc.addTransceiver(guest.capture.stream.getVideoTracks()[0], { direction: 'sendonly' });
+  // A phone that only shares files gets an empty line, ready for a picture if it is allowed one later.
+  const video = pc.addTransceiver(guest.capture ? guest.capture.stream.getVideoTracks()[0] : 'video', { direction: 'sendonly' });
   guest.sender = video.sender;
   // H.264 first: most PCs encode and decode it on the graphics chip.
   const codecs = RTCRtpSender.getCapabilities('video').codecs;
@@ -605,7 +625,7 @@ async function openLine(guest) {
   if (guest.audio) {
     guest.audio.contentHint = 'music';
     guest.audioSender = pc.addTransceiver(guest.audio, { direction: 'sendonly' }).sender;
-  }
+  } else if (guest.phone) guest.audioSender = pc.addTransceiver('audio', { direction: 'sendonly' }).sender;
   guest.files = new FileLine(guest, pc.createDataChannel('files', { priority: 'low' }));
   await pc.setLocalDescription(await pc.createOffer());
   api.send(sid, { t: 'offer', sdp: pc.localDescription.sdp });
@@ -640,6 +660,10 @@ async function tuneSender(guest) {
 
 async function hostMessage(guest, message) {
   if (message.t === 'end') removeGuest(guest.sid, 'ended');
+  else if (message.t === 'ask') askLater(guest, message.value);
+  else if (message.t === 'show-offer') await startShow(guest, message.sdp);
+  else if (message.t === 'show-ice') await guest.show?.pc.addIceCandidate(message.candidate).catch(() => {});
+  else if (message.t === 'show-end') stopShow(guest, false);
   else if (!guest.pc) return;
   else if (message.t === 'answer') {
     await guest.pc.setRemoteDescription({ type: 'answer', sdp: message.sdp });
@@ -660,6 +684,7 @@ function removeGuest(sid, reason, quiet = false) {
   guests.delete(sid);
   screenSizes.delete(sid);
   clearTimeout(guest.lost);
+  stopShow(guest, false);
   guest.files?.close();
   guest.pc?.close();
   api.end(sid, reason);
@@ -676,23 +701,98 @@ $('stop-sharing').onclick = () => {
 };
 $('arrange').onclick = () => api['display-arrange']();
 
-async function switchMode(guest, mode) {
-  if (guest.busy || guest.mode === mode) return;
+async function switchMode(guest, mode, { sourceId, sound } = {}) {
+  if (guest.busy || guest.mode === mode || !guest.sender) return;
   guest.busy = true;
   drawLive();
   try {
-    let sourceId;
-    if (mode === 'mirror') {
+    if (mode === 'mirror' && !sourceId) {
       const screens = await api.screens();
       sourceId = (screens.find((s) => s.primary) || screens[0])?.id;
     }
+    guest.sound = sound ?? (mode === 'mirror' && me.sound);
+    if (guest.sound && !me.sound) await change({ sound: true });
     await usePicture(guest, mode, sourceId);
-    if (mode === 'extend') { guest.sound = false; drawSound(guest); }
   } catch (error) {
     console.error(error);
-    if (guests.has(guest.sid)) toast(error.friendly || 'Could not switch. The device is still showing what it did before.');
+    if (guests.has(guest.sid)) {
+      toast(error.friendly || 'Could not switch. The device is still showing what it did before.');
+      api.send(guest.sid, { t: 'denied', value: mode, reason: mode === 'extend' ? 'display' : 'failed' });
+    }
   }
   guest.busy = false;
+  drawLive();
+}
+
+// ---------- a phone's own screen, shown here in its own window ----------
+function allowShow(guest) {
+  guest.mayShow = true; // until it disconnects
+  api.send(guest.sid, { t: 'show-ok' });
+}
+
+function showWindow(guest) {
+  const w = window.open('about:blank', `phone-${guest.sid}`, 'width=420,height=860');
+  if (!w) return null;
+  const d = w.document;
+  d.title = `${guest.name}'s screen`;
+  const css = d.createElement('style');
+  css.textContent = `html,body{margin:0;height:100%;background:#000;color:#fff;font:600 14px "Segoe UI",sans-serif;overflow:hidden}
+    video{width:100%;height:100%;object-fit:contain;display:block}
+    div{position:fixed;inset:auto 0 0;display:flex;gap:8px;justify-content:center;padding:10px;background:#14242fd9;opacity:0;transition:opacity .15s}
+    body:hover div,div:focus-within{opacity:1}
+    button{font:inherit;color:#fff;background:#ffffff2b;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}button:hover{background:#ffffff45}`;
+  const video = Object.assign(d.createElement('video'), { autoplay: true, playsInline: true, muted: true });
+  const audio = Object.assign(d.createElement('audio'), { autoplay: true });
+  const bar = d.createElement('div');
+  const button = (label, onclick) => { const b = Object.assign(d.createElement('button'), { textContent: label, onclick }); bar.append(b); return b; };
+  const mute = button('Mute', () => { audio.muted = !audio.muted; mute.textContent = audio.muted ? 'Unmute' : 'Mute'; });
+  button('Full screen', () => (d.fullscreenElement ? d.exitFullscreen() : d.body.requestFullscreen()));
+  button('Stop', () => stopShow(guest));
+  d.head.append(css);
+  d.body.append(video, audio, bar);
+  let shape = '';
+  video.onresize = () => { // follows the phone when it is turned
+    const { videoWidth: vw, videoHeight: vh } = video;
+    const now = vw > vh ? 'wide' : 'tall';
+    if (!vw || now === shape || d.fullscreenElement) return;
+    shape = now;
+    const fit = Math.min((w.screen.availWidth * 0.7) / vw, (w.screen.availHeight * 0.8) / vh);
+    w.resizeTo(Math.round(vw * fit) + (w.outerWidth - w.innerWidth), Math.round(vh * fit) + (w.outerHeight - w.innerHeight));
+  };
+  return { w, video, audio };
+}
+
+async function startShow(guest, sdp) {
+  if (!guest.mayShow || typeof sdp !== 'string') return;
+  stopShow(guest, false);
+  const pc = new RTCPeerConnection();
+  const show = { pc, page: null, watch: 0 };
+  guest.show = show;
+  pc.onicecandidate = (e) => { if (e.candidate) api.send(guest.sid, { t: 'show-ice', candidate: e.candidate.toJSON() }); };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') stopShow(guest); };
+  pc.ontrack = ({ track, receiver }) => {
+    if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 0;
+    show.page ||= showWindow(guest);
+    if (!show.page) { stopShow(guest); return; }
+    const element = track.kind === 'video' ? show.page.video : show.page.audio;
+    element.srcObject = new MediaStream([track]);
+    element.play().catch(() => {});
+    if (!show.watch) show.watch = setInterval(() => { if (show.page.w.closed) stopShow(guest); }, 500);
+  };
+  await pc.setRemoteDescription({ type: 'offer', sdp });
+  await pc.setLocalDescription(await pc.createAnswer());
+  api.send(guest.sid, { t: 'show-answer', sdp: tuneAnswer(pc.localDescription.sdp) });
+  drawLive();
+}
+
+function stopShow(guest, tellThem = true) {
+  const { show } = guest;
+  if (!show) return;
+  guest.show = null;
+  clearInterval(show.watch);
+  show.pc.close();
+  if (show.page && !show.page.w.closed) show.page.w.close();
+  if (tellThem) api.send(guest.sid, { t: 'show-end' });
   drawLive();
 }
 
@@ -727,6 +827,7 @@ function drawLive() {
       segments.className = 'segments';
       const extend = button('Second display', () => switchMode(guest, 'extend'), guest.mode === 'extend');
       extend.disabled = !driver.supported;
+      if (guest.phone) segments.append(button('Files only', () => switchMode(guest, 'files'), guest.mode === 'files'));
       segments.append(button('Mirror', () => switchMode(guest, 'mirror'), guest.mode === 'mirror'), extend);
       li.append(segments);
       if (guest.audio) {
@@ -746,6 +847,11 @@ function drawLive() {
       send.className = 'small';
       li.append(send);
     }
+    if (guest.show) {
+      const end = button('Stop its screen', () => stopShow(guest));
+      end.className = 'small';
+      li.append(end);
+    }
     const leave = button('Disconnect', () => removeGuest(guest.sid, 'stopped'));
     leave.className = 'small';
     li.append(leave);
@@ -759,6 +865,7 @@ let queue = Promise.resolve();
 api.on('message', (sid, message) => {
   queue = queue.then(async () => {
     if (message.t === 'screen') noteScreen(sid, message);
+    else if (message.t === 'want') { if (WANTS.includes(message.value)) wants.set(sid, message.value); }
     else if (view?.sid === sid) await viewerMessage(message);
     else if (guests.has(sid)) await hostMessage(guests.get(sid), message);
   }).catch((error) => {
@@ -772,6 +879,8 @@ api.on('closed', (sid) => {
     if (view?.sid === sid) finish(view, `Lost the connection to ${view.name}`);
     removeGuest(sid, 'ended');
     screenSizes.delete(sid);
+    wants.delete(sid);
+    for (const r of arriving) if (r.sid === sid) r.gone = true;
     const i = requests.findIndex((r) => r.sid === sid);
     if (i >= 0) requests.splice(i, 1);
     if (asking?.sid === sid) { toast(`${asking.name} is no longer waiting`); closePermission(); }
@@ -779,6 +888,8 @@ api.on('closed', (sid) => {
 });
 api.on('devices', (list) => { devices = list; if (me) drawDevices(); });
 api.on('problem', toast);
+$('phones').onclick = () => $('phone-help').showModal();
+$('phone-help-close').onclick = () => $('phone-help').close();
 
 api.start().then((state) => {
   me = state.settings;

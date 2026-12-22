@@ -69,6 +69,16 @@ const publicSettings = () => ({
 
 const tell = (channel, ...args) => { if (win && !win.isDestroyed()) win.webContents.send(channel, ...args); };
 
+// Brings the window up when someone nearby is waiting for an answer.
+function attention() {
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.setAlwaysOnTop(true);
+  win.moveTop();
+  win.focus();
+  win.flashFrame(true);
+}
+
 async function start() {
   load();
   net = new Net({ id: settings.id, name: settings.name, password: settings.password, available: settings.available });
@@ -78,12 +88,7 @@ async function start() {
   net.on('problem', (message) => tell('problem', message));
   net.on('request', (request) => {
     tell('request', request);
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.setAlwaysOnTop(true);
-    win.moveTop();
-    win.focus();
-    win.flashFrame(true);
+    attention();
   });
 
   const ses = session.defaultSession;
@@ -124,7 +129,21 @@ function createWindow() {
     },
   });
   win.removeMenu();
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // The only window the page may open is the empty one that shows a phone's screen.
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => (url === 'about:blank' && frameName.startsWith('phone-') ? {
+    action: 'allow',
+    overrideBrowserWindowOptions: {
+      width: 420, height: 860, minWidth: 200, minHeight: 200, backgroundColor: '#000000', autoHideMenuBar: true,
+      icon: path.join(__dirname, 'ui', 'icon.png'),
+      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
+    },
+  } : { action: 'deny' }));
+  win.webContents.on('did-create-window', (child) => {
+    child.removeMenu();
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    child.webContents.on('will-navigate', (event) => event.preventDefault());
+  });
+  win.on('closed', () => app.quit());
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   win.on('enter-full-screen', () => tell('fullscreen', true));
   win.on('leave-full-screen', () => tell('fullscreen', false));
@@ -224,6 +243,7 @@ function handlers() {
   on('display-detach', (key) => displays.detach([String(key)]));
   on('display-arrange', () => { if (process.platform === 'win32') shell.openExternal('ms-settings:display'); });
   on('deny', (sid) => net.deny(sid));
+  on('attention', attention);
   on('answered', () => { win.setAlwaysOnTop(false); win.flashFrame(false); });
   on('send', (sid, message) => net.send(sid, message));
   on('end', (sid, reason) => net.end(sid, String(reason || 'ended')));

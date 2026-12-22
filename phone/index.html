@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob: mediastream:">
+<title>Homecast</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header>
+    <h1>Homecast</h1>
+    <button class="quiet" id="updates-open">Updates</button>
+  </header>
+  <div id="pending" hidden><b id="pending-text"></b><button class="quiet" id="pending-drop">Don't send</button></div>
+  <ul id="shelf"></ul>
+  <div id="empty">
+    <h2>Looking for your PC</h2>
+    <p>Open Homecast on a PC on the same Wi-Fi and it will appear here.</p>
+  </div>
+  <footer>
+    <label for="name">This phone appears as</label>
+    <div class="row"><input id="name" maxlength="40" spellcheck="false" autocomplete="off"><button class="quiet" id="by-address">Connect by address</button></div>
+  </footer>
+</main>
+
+<main id="session" hidden>
+  <header>
+    <div class="pc" id="session-pc"></div>
+    <div class="who"><h1 id="session-name"></h1><button class="quiet" id="leave">Disconnect</button></div>
+  </header>
+  <section class="media" aria-label="Send to the PC">
+    <button class="big" id="send-media">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="5"/><circle cx="16" cy="19" r="3.5"/><path d="m7 35 11-10 8 7 7-8 9 9"/></svg>
+      Send photos and videos
+    </button>
+    <div class="pair">
+      <button class="half" id="send-music">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 36V12l20-4v24"/><circle cx="13" cy="36" r="5"/><circle cx="33" cy="32" r="5"/></svg>Music</button>
+      <button class="half" id="send-any">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 5h16l9 9v29H12zM28 5v9h9"/></svg>Any file</button>
+    </div>
+  </section>
+  <div id="transfers" aria-live="polite"></div>
+  <section class="screens" aria-label="Screens">
+    <h2>Screens</h2>
+    <button id="do-mirror"><b>See the PC's screen</b><span>Mirrors it on this phone</span></button>
+    <button id="do-extend"><b>Use as a second display</b><span>Adds extra desktop space to the PC</span></button>
+    <button id="do-show"><b id="show-title">Show this phone on the PC</b><span id="show-text">With sound from apps that allow it</span></button>
+  </section>
+</main>
+
+<section id="viewer" hidden>
+  <video id="video" autoplay playsinline muted></video>
+  <audio id="audio" autoplay></audio>
+  <p id="starting">Starting the picture…</p>
+  <div id="bar">
+    <button id="back">Close screen</button>
+    <span id="stats"></span>
+    <span class="gap"></span>
+    <button id="mute" aria-pressed="false">Mute</button>
+    <select id="quality" aria-label="Picture quality">
+      <option value="smooth">Smooth</option>
+      <option value="sharp">Sharpest</option>
+      <option value="light">Weak Wi-Fi</option>
+    </select>
+    <button id="send-files" disabled>Send files</button>
+  </div>
+</section>
+
+<dialog id="ask-password">
+  <form method="dialog">
+    <h2 id="ask-title"></h2>
+    <p id="ask-help"></p>
+    <div id="address-field" hidden>
+      <label for="address">Address of the PC</label>
+      <input id="address" placeholder="192.168.1.20" spellcheck="false" autocomplete="off" autocapitalize="none" inputmode="url">
+    </div>
+    <label for="secret">Password</label>
+    <input id="secret" type="password" maxlength="64" autocomplete="off" autocapitalize="none">
+    <p class="error" id="ask-error" role="alert"></p>
+    <label class="check"><input type="checkbox" id="remember" checked> Remember on this phone</label>
+    <div class="actions">
+      <button type="button" class="quiet" id="ask-cancel">Cancel</button>
+      <button class="primary" id="ask-go">Connect</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="waiting">
+  <div class="mini" id="waiting-screen"></div>
+  <h2 id="waiting-title"></h2>
+  <p id="waiting-text"></p>
+  <div class="actions"><button class="quiet" id="waiting-cancel">Cancel</button></div>
+</dialog>
+
+<dialog id="updates">
+  <h2>Updates</h2>
+  <p id="updates-current"></p>
+  <p id="updates-status" role="status"></p>
+  <div class="actions">
+    <button class="quiet" id="updates-close">Close</button>
+    <button class="primary" id="updates-check">Check for updates</button>
+  </div>
+</dialog>
+
+<dialog id="update-offer" aria-labelledby="update-title">
+  <div class="banner"><h2 id="update-title"></h2><p id="update-sub"></p></div>
+  <div class="inside">
+    <ul id="update-notes"></ul>
+    <div id="update-progress" hidden><progress id="update-bar" max="1" aria-labelledby="update-text"></progress><p id="update-text"></p></div>
+    <p id="update-error" class="error" hidden>The update did not download. Check the internet connection, then try again.</p>
+    <div class="actions">
+      <button class="quiet" id="update-page" hidden>Open download page</button>
+      <button class="quiet" id="update-later">Later</button>
+      <button class="go" id="update-now">Update now</button>
+    </div>
+  </div>
+</dialog>
+
+<input type="file" id="pick-files" multiple hidden>
+<div id="toast" role="status"></div>
+<script src="scrypt.js"></script>
+<script src="common.js"></script>
+<script src="link.js"></script>
+<script src="phone.js"></script>
+<script src="files.js"></script>
+<script src="updates.js"></script>
+</body>
+</html>

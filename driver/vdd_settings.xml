@@ -31,6 +31,10 @@
         <resolution><width>3440</width><height>1440</height><refresh_rate>60</refresh_rate></resolution>
         <resolution><width>3840</width><height>2160</height><refresh_rate>60</refresh_rate></resolution>
         <resolution><width>3840</width><height>2400</height><refresh_rate>60</refresh_rate></resolution>
+        <resolution><width>1600</width><height>720</height><refresh_rate>60</refresh_rate></resolution>
+        <resolution><width>1520</width><height>720</height><refresh_rate>60</refresh_rate></resolution>
+        <resolution><width>1280</width><height>960</height><refresh_rate>60</refresh_rate></resolution>
+        <resolution><width>2000</width><height>1200</height><refresh_rate>60</refresh_rate></resolution>
     </resolutions>
     <logging><SendLogsThroughPipe>false</SendLogsThroughPipe><logging>false</logging><debuglogging>false</debuglogging></logging>
     <colour><SDR10bit>false</SDR10bit><HDRPlus>false</HDRPlus><ColourFormat>RGB</ColourFormat></colour>

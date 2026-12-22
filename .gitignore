@@ -2,4 +2,11 @@ node_modules/
 dist/
 test/output/
 dist-old/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/www/
+android/local.properties
+*.jks
+*.keystore
 build/release-notes.md

@@ -136,6 +136,8 @@ dialog input:not([type=checkbox], [type=radio]) { width: 100%; margin-top: 6px; 
 @media (max-width: 1200px) { #volume { width: 70px; } #bar { gap: 9px; } #bar select { max-width: 150px; } }
 @media (max-width: 1000px) { #stats { display: none; } }
 
+.qr { display: block; width: 210px; margin: 20px auto; border-radius: 10px; }
+
 /* ---------- updates ---------- */
 #updates p + p { margin-top: 6px; min-height: 22px; font-weight: 600; }
 #updates-open.new { background: var(--sun); }

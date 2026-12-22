@@ -200,7 +200,7 @@ class Net extends EventEmitter {
         if (channel) {
           const message = channel.open(m);
           if (!message) return ws.terminate();
-          if (channel.approved || message.t === 'end' || message.t === 'screen') this.emit('message', channel.id, message);
+          if (channel.approved || ['end', 'screen', 'want'].includes(message.t)) this.emit('message', channel.id, message);
           return;
         }
         if (this.lockedOut(ip)) return refuse('locked');

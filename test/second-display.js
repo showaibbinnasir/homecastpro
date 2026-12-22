@@ -1,22 +1,8 @@
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { open, check, finish, sleep, shot, addTone, root } = require('./helpers');
+const { open, check, finish, sleep, shot, addTone } = require('./helpers');
 
 // One main PC with two devices as second displays. Linux has no Windows display driver, so spare
 // X monitors play the virtual displays (npm run test:linux creates them). windows.js uses the real driver.
-function standIn() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'homecast-app-'));
-  for (const f of ['src', 'package.json']) fs.cpSync(path.join(root, f), path.join(dir, f), { recursive: true });
-  fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
-  fs.copyFileSync(path.join(__dirname, 'displays-stand-in.js'), path.join(dir, 'src', 'displays.js'));
-  const main = path.join(dir, 'src', 'main.js');
-  const code = fs.readFileSync(main, 'utf8');
-  const patched = code.replace(/const real = sources\.filter\(\(s\) => \{.*?\n    \}\);/s, 'const real = sources.slice(0, 1);');
-  if (patched === code) throw new Error('The stand-in no longer matches main.js');
-  fs.writeFileSync(main, patched);
-  return dir;
-}
+const { standIn } = require('./second-display-app');
 const color=w=>w.evaluate(()=>{const v=document.getElementById('video'),c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(v,0,0,60,60,0,0,1,1);return [...g.getImageData(0,0,1,1).data].slice(0,3).map(x=>Math.round(x/85)).join('')});
 (async () => {
  const H = await open('Main PC', { app: standIn(), env: { DECLINE: '1' } }), B = await open('Study laptop'), C = await open('Old laptop');const h=H.w,b=B.w,c=C.w;await sleep(4000);

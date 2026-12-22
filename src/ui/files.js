@@ -157,7 +157,7 @@ class FileLine {
     const job = { id, files: files.map(({ name, size }) => ({ name, size })), size: total(files), done: 0, card: new Card(), accepted: false, last: null };
     this.incoming.set(id, job);
     if (this.trusted) {
-      api.notify(`${this.owner.name} is sending ${describe(files)}`, `${sizeText(job.size)}, to the Homecast folder in Downloads.`);
+      api.notify(`${this.owner.name} is sending ${describe(files)}`, `${sizeText(job.size)}. ${WORDS.saves}`);
       this.accept(job);
       return;
     }
@@ -165,7 +165,7 @@ class FileLine {
     rest.className = 'check';
     const box = Object.assign(document.createElement('input'), { type: 'checkbox' });
     rest.append(box, ' Accept the rest until we disconnect');
-    job.card.set(`${this.owner.name} wants to send ${describe(files)}`, `${sizeText(job.size)}. Saves to the Homecast folder in Downloads.`, [
+    job.card.set(`${this.owner.name} wants to send ${describe(files)}`, `${sizeText(job.size)}. ${WORDS.saves}`, [
       ['', rest],
       ['Decline', () => this.stopReceiving(job, 'declined')],
       ['Accept', () => { this.trusted = this.trusted || box.checked; this.accept(job); }, 'primary'],
@@ -260,9 +260,9 @@ class FileLine {
       if (job.next === job.files.length) {
         this.incoming.delete(job.id);
         this.tell({ t: 'complete', id: job.id });
-        api.notify(`Download complete: ${describe(job.files)}`, `From ${this.owner.name}. Click to show it in the folder.`, job.last);
-        job.card.set(`Received ${describe(job.files)}`, `${sizeText(job.size)} from ${this.owner.name}, in the Homecast folder in Downloads.`, [
-          ['Close', () => job.card.close()], ['Show in folder', () => { api['file-show'](job.last); job.card.close(); }, 'primary']]);
+        api.notify(`Download complete: ${describe(job.files)}`, `From ${this.owner.name}. ${WORDS.drop}`, job.last);
+        job.card.set(`Received ${describe(job.files)}`, `${sizeText(job.size)} from ${this.owner.name}, ${WORDS.saved}.`, [
+          ['Close', () => job.card.close()], [WORDS.show, () => { api['file-show'](job.last); job.card.close(); }, 'primary']]);
       }
     }
   }
@@ -280,6 +280,7 @@ class FileLine {
 let sendTo = null;
 function pickFiles(line) {
   if (!line?.ready) { toast('That PC needs the newest Homecast to receive files.'); return; }
+  if (api.pick) { api.pick(line); return; } // the phone has its own pickers
   sendTo = line;
   $('pick-files').value = '';
   $('pick-files').click();
