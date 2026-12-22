@@ -132,7 +132,7 @@ function installedByUs() {
 function status() {
   if (process.platform !== 'win32') return { supported: false, ready: false, own: false };
   let ready = false;
-  try { ready = virtualTargets().size > 0; } catch { /* reported as not ready */ }
+  try { ready = virtualTargets().size > 0; } catch (error) { console.error('Display control:', error.message); }
   return { supported: true, ready, own: installedByUs() };
 }
 

@@ -27,7 +27,7 @@
     "appId": "app.homecast.desktop",
     "files": [
       "src/**/*",
-      "!node_modules/koffi/{doc,src,vendor}/**",
+      "!node_modules/koffi/{doc,vendor}/**",
       "!node_modules/@koromix/koffi-linux*/**"
     ],
     "electronLanguages": [
