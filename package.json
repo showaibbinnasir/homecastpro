@@ -1,0 +1,67 @@
+{
+  "name": "homecast",
+  "version": "1.1.0",
+  "private": true,
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright": "^1.66.1"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1",
+    "ws": "^8.23.4"
+  },
+  "productName": "Homecast",
+  "description": "Cast the screen and sound of one home PC to another",
+  "author": "Homecast",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test:linux": "bash test/linux.sh",
+    "test:windows": "node test/windows.js",
+    "build": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "app.homecast.desktop",
+    "files": [
+      "src/**/*",
+      "!node_modules/koffi/{doc,src,vendor}/**",
+      "!node_modules/@koromix/koffi-linux*/**"
+    ],
+    "electronLanguages": [
+      "en-GB",
+      "en-US"
+    ],
+    "compression": "maximum",
+    "npmRebuild": false,
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "differentialPackage": false,
+      "artifactName": "Homecast-Setup-${version}.${ext}",
+      "include": "build/installer.nsh"
+    },
+    "publish": null,
+    "extraResources": [
+      {
+        "from": "driver",
+        "to": "driver"
+      }
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/showaibbinnasir/homecastpro.git"
+  }
+}

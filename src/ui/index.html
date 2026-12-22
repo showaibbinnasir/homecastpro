@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob: mediastream:">
+<title>Homecast</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="drag"></div>
+
+<main id="home">
+  <header>
+    <h1>Homecast</h1>
+    <div class="row">
+      <button class="quiet" id="driver" hidden>Second display driver</button>
+      <button class="quiet" id="by-address">Connect by address</button>
+    </div>
+  </header>
+
+  <section class="wall" aria-label="PCs on this network">
+    <ul id="shelf"></ul>
+    <div id="empty">
+      <h2>Looking for other PCs</h2>
+      <p>Open Homecast on another PC on the same Wi-Fi and it will appear on this shelf.</p>
+    </div>
+  </section>
+
+  <section class="desk" aria-label="This PC">
+    <div class="mine" id="mine"></div>
+    <div class="who">
+      <label for="name">This PC appears as</label>
+      <input id="name" maxlength="40" spellcheck="false">
+    </div>
+    <div class="who pass">
+      <label for="password">Password to connect here</label>
+      <div class="row">
+        <input id="password" type="password" maxlength="64" spellcheck="false" autocomplete="off">
+        <button class="small" id="reveal">Show</button>
+        <button class="small" id="copy">Copy</button>
+        <button class="small" id="renew">New</button>
+      </div>
+    </div>
+    <div class="switches">
+      <label class="switch"><input type="checkbox" id="available"><span></span>Let others ask to connect</label>
+      <label class="switch"><input type="checkbox" id="sound"><span></span>Share this PC's sound</label>
+    </div>
+    <div id="live" hidden>
+      <ul id="guests"></ul>
+      <div class="live-actions">
+        <button class="quiet" id="arrange" hidden>Arrange displays</button>
+        <button class="stop" id="stop-sharing">Stop all sharing</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section id="viewer" hidden>
+  <video id="video" autoplay playsinline muted></video>
+  <audio id="audio" autoplay></audio>
+  <p id="starting">Starting the picture…</p>
+  <div id="bar">
+    <button id="leave">Disconnect</button>
+    <strong id="viewing"></strong>
+    <span id="stats"></span>
+    <span class="gap"></span>
+    <button id="mute" aria-pressed="false">Mute</button>
+    <input id="volume" type="range" min="0" max="100" value="100" aria-label="Volume">
+    <select id="quality" aria-label="Picture quality">
+      <option value="smooth">Smooth, up to 1080p</option>
+      <option value="sharp">Sharpest, full size</option>
+      <option value="light">Weak Wi-Fi, 720p</option>
+    </select>
+    <button id="full">Full screen</button>
+  </div>
+</section>
+
+<dialog id="ask-password">
+  <form method="dialog">
+    <h2 id="ask-title"></h2>
+    <p id="ask-help">You'll find its password in Homecast on that PC.</p>
+    <div id="address-field" hidden>
+      <label for="address">Address of the other PC</label>
+      <input id="address" placeholder="192.168.1.20" spellcheck="false" autocomplete="off">
+    </div>
+    <label for="secret">Password</label>
+    <input id="secret" type="password" maxlength="64" autocomplete="off">
+    <p class="error" id="ask-error" role="alert"></p>
+    <label class="check"><input type="checkbox" id="remember" checked> Remember on this PC</label>
+    <div class="actions">
+      <button type="button" class="quiet" id="ask-cancel">Cancel</button>
+      <button class="primary" id="ask-go">Connect</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="waiting">
+  <div class="mini" id="waiting-screen"></div>
+  <h2 id="waiting-title"></h2>
+  <p id="waiting-text"></p>
+  <div class="actions"><button class="quiet" id="waiting-cancel">Cancel</button></div>
+</dialog>
+
+<dialog id="permission">
+  <h2 id="permission-title"></h2>
+  <p id="permission-text"></p>
+  <div id="modes" role="radiogroup" aria-label="How to use that screen">
+    <label><input type="radio" name="mode" value="mirror" checked>
+      <span class="pick"><span class="art" data-art="mirror"></span><b>Mirror</b>Shows the same as your screen</span></label>
+    <label><input type="radio" name="mode" value="extend">
+      <span class="pick"><span class="art" data-art="extend"></span><b>Second display</b>Adds extra desktop space</span></label>
+  </div>
+  <div id="screens" role="radiogroup" aria-label="Screen to share"></div>
+  <p id="extend-note" hidden></p>
+  <label class="switch" id="permission-sound-row"><input type="checkbox" id="permission-sound"><span></span>Share sound too</label>
+  <div class="actions">
+    <span id="countdown"></span>
+    <button class="quiet" id="deny">Don't allow</button>
+    <button class="primary" id="allow">Allow</button>
+  </div>
+</dialog>
+
+<dialog id="driver-info">
+  <h2>Second display driver</h2>
+  <p>Homecast added a small driver so this PC can treat your other devices as extra displays. It stays installed, and its displays are switched off when no device is using them.</p>
+  <p>Remove it if you no longer need second displays. Mirroring keeps working without it.</p>
+  <div class="actions">
+    <button class="quiet" id="driver-remove">Remove driver</button>
+    <button class="primary" id="driver-close">Keep it</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>

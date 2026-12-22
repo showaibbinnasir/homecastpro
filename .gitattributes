@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.cat binary
+*.dll binary
+*.exe binary
+*.png binary
+*.woff2 binary
+driver/MttVDD.inf -text
