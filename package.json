@@ -1,6 +1,6 @@
 {
   "name": "homecast",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
@@ -20,7 +20,7 @@
   "scripts": {
     "start": "electron .",
     "test:linux": "bash test/linux.sh",
-    "test:windows": "node test/windows.js",
+    "test:windows": "node test/files.js && node test/windows.js",
     "build": "electron-builder --win nsis --x64 --publish never"
   },
   "build": {

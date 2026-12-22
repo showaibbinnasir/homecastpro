@@ -1,10 +1,11 @@
-const { app, BrowserWindow, ipcMain, session, desktopCapturer, powerSaveBlocker, safeStorage, screen, shell, clipboard } = require('electron');
+const { app, BrowserWindow, Notification, ipcMain, session, desktopCapturer, powerSaveBlocker, safeStorage, screen, shell, clipboard } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { Net } = require('./net');
 const displays = require('./displays');
+const received = require('./received-files');
 
 // Low-delay streaming: real local addresses, no throttling when minimised.
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns,CalculateNativeWinOcclusion');
@@ -12,6 +13,7 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
+app.setAppUserModelId('app.homecast.desktop'); // so Windows shows notifications as Homecast
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(start);
 
@@ -193,6 +195,20 @@ function handlers() {
     // Chromium only starts a capture shortly after a click; adding a display can take longer than that.
     await win.webContents.executeJavaScript('0', true);
   });
+  on('notify', (title, body) => {
+    if (win.isFocused()) return;
+    win.flashFrame(true);
+    if (!Notification.isSupported()) return;
+    const note = new Notification({ title: String(title).slice(0, 200), body: String(body).slice(0, 200) });
+    note.on('click', () => { if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
+    note.show();
+  });
+  on('file-room', (bytes) => received.room(Number(bytes)));
+  on('file-begin', (name, size) => received.begin(name, size));
+  on('file-write', (id, data) => received.write(id, data));
+  on('file-finish', (id) => received.finish(id));
+  on('file-abandon', (id) => received.abandon(id));
+  on('file-show', (id) => received.show(id));
   on('display-status', () => displays.status());
   on('display-setup', () => displays.setup());
   on('display-remove', () => displays.remove());
@@ -224,5 +240,6 @@ app.on('before-quit', (event) => {
   event.preventDefault();
   net.stop();
   displays.detachAll();
+  received.abandonAll();
   setTimeout(() => app.quit(), 250); // lets the goodbye messages leave
 });

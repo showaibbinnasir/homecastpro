@@ -71,6 +71,7 @@
       <option value="sharp">Sharpest, full size</option>
       <option value="light">Weak Wi-Fi, 720p</option>
     </select>
+    <button id="send-files" disabled>Send files</button>
     <button id="full">Full screen</button>
   </div>
 </section>
@@ -130,7 +131,10 @@
   </div>
 </dialog>
 
+<input type="file" id="pick-files" multiple hidden>
+<div id="transfers" aria-live="polite"></div>
 <div id="toast" role="status"></div>
 <script src="app.js"></script>
+<script src="files.js"></script>
 </body>
 </html>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Send files between connected PCs, in both directions. Press **Send files**, or drag files onto the picture or onto a device in the list.
+- The other PC is asked first, and can accept everything until it disconnects. Files are saved in the Homecast folder in Downloads and never replace an existing file.
+- Shows progress and time left, and either side can cancel. Casting carries on while files are sent.
+
+Update Homecast on every PC: both need 1.2.0 to share files.
+
 ## 1.1.1
 
 First public release. If you have an earlier 1.1.0 installer, replace it: second displays did not work in it.

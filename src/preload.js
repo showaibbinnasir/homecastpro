@@ -2,7 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const calls = ['start', 'settings', 'connect', 'cancel', 'forget', 'screens', 'approve', 'capture', 'deny',
   'answered', 'send', 'end', 'awake', 'fullscreen', 'dark', 'copy',
-  'display-status', 'display-setup', 'display-remove', 'display-attach', 'display-detach', 'display-arrange'];
+  'display-status', 'display-setup', 'display-remove', 'display-attach', 'display-detach', 'display-arrange',
+  'notify', 'file-room', 'file-begin', 'file-write', 'file-finish', 'file-abandon', 'file-show'];
 const events = ['devices', 'message', 'closed', 'request', 'problem', 'fullscreen'];
 
 contextBridge.exposeInMainWorld('homecast', {

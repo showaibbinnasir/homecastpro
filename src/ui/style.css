@@ -72,7 +72,7 @@ h1 { font-size: 40px; font-weight: 750; }
 #live { flex-basis: 100%; display: flex; gap: 18px; justify-content: space-between; align-items: center; background: #fbe3e1; border-radius: 10px; padding: 10px 10px 10px 18px; }
 #guests { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; max-height: 142px; overflow-y: auto; display: grid; gap: 8px; }
 #guests li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-#guests b { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#guests b { flex: 1 1 90px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #guests .busy { color: var(--ink-soft); }
 .segments { display: flex; background: #14242f1a; border-radius: 8px; padding: 3px; }
 .segments button { padding: 5px 12px; border-radius: 6px; font-size: 14px; }
@@ -133,7 +133,23 @@ dialog input:not([type=checkbox], [type=radio]) { width: 100%; margin-top: 6px; 
 #stats { color: #c5d3dc; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; }
 .gap { flex: 1; }
 #volume { width: 100px; accent-color: var(--sun); }
-@media (max-width: 960px) { #stats { display: none; } }
+@media (max-width: 1200px) { #volume { width: 70px; } #bar { gap: 9px; } #bar select { max-width: 150px; } }
+@media (max-width: 1000px) { #stats { display: none; } }
+
+/* ---------- files ---------- */
+#transfers { position: fixed; right: 0; top: 84px; width: 404px; padding: 12px 40px 44px 24px; max-height: calc(100vh - 160px); overflow-y: auto; display: grid; gap: 10px; z-index: 4; }
+#transfers:empty { display: none; }
+.transfer { background: var(--board); color: var(--ink); border-radius: 12px; padding: 16px; box-shadow: 0 12px 34px #14242f55; }
+.transfer b { display: block; overflow-wrap: anywhere; }
+.transfer p { color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+.transfer progress { appearance: none; display: block; width: 100%; height: 8px; margin-top: 10px; border: 0; border-radius: 4px; background: #14242f1f; overflow: hidden; }
+.transfer progress::-webkit-progress-bar { background: none; }
+.transfer progress::-webkit-progress-value { background: var(--sun); }
+.transfer .actions { margin-top: 12px; flex-wrap: wrap; gap: 8px; }
+.transfer .actions button { padding: 7px 13px; }
+.transfer .check { flex-basis: 100%; margin: 0; font-size: 14px; }
+.dropping { outline: 4px dashed var(--sun); outline-offset: -4px; }
+#viewer.dropping::after { content: "Drop to send"; position: absolute; inset: 0; display: grid; place-items: center; background: #14242fb0; font: 650 30px Bricolage, sans-serif; }
 
 #toast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 10px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 80vw; z-index: 5; }
 #toast.on { opacity: 1; }

@@ -10,5 +10,5 @@ xrandr --setmonitor M2 1920/500x1080/300+1920+0 none
 xrandr --setmonitor M3 1920/500x1080/300+3840+0 none
 python3 test/paint.py & P=$!
 result=0
-for t in displays cast second-display; do echo "== $t"; timeout 300 node "test/$t.js" || result=1; done
+for t in displays cast second-display files; do echo "== $t"; timeout 300 node "test/$t.js" || result=1; done
 exit $result

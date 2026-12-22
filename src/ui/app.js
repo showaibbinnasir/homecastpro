@@ -181,6 +181,7 @@ function startViewing({ sid, name }) {
   const pc = new RTCPeerConnection();
   view = { sid, name, pc, ice: [], ready: false };
   const current = view;
+  pc.ondatachannel = ({ channel }) => { if (channel.label === 'files' && !current.files) current.files = new FileLine(current, channel); };
   pc.onicecandidate = (e) => { if (e.candidate) api.send(sid, { t: 'ice', candidate: e.candidate.toJSON() }); };
   pc.ontrack = ({ track, receiver }) => {
     // Show each frame as soon as it arrives instead of buffering it.
@@ -262,6 +263,7 @@ function openViewer() {
   api.awake(true);
   api.dark(true);
   drawSoundButton();
+  fileButtons();
   wakeBar();
   view.statsTimer = setInterval(readStats, 1000);
 }
@@ -327,6 +329,7 @@ function stopViewing(reason) {
   clearInterval(old.statsTimer);
   clearTimeout(old.lost);
   clearTimeout(idleTimer);
+  old.files?.close();
   old.pc.close();
   api.end(old.sid, reason);
   $('video').srcObject = $('audio').srcObject = null;
@@ -602,6 +605,7 @@ async function openLine(guest) {
     guest.audio.contentHint = 'music';
     guest.audioSender = pc.addTransceiver(guest.audio, { direction: 'sendonly' }).sender;
   }
+  guest.files = new FileLine(guest, pc.createDataChannel('files', { priority: 'low' }));
   await pc.setLocalDescription(await pc.createOffer());
   api.send(sid, { t: 'offer', sdp: pc.localDescription.sdp });
   keepAwake();
@@ -655,6 +659,7 @@ function removeGuest(sid, reason, quiet = false) {
   guests.delete(sid);
   screenSizes.delete(sid);
   clearTimeout(guest.lost);
+  guest.files?.close();
   guest.pc?.close();
   api.end(sid, reason);
   letGo(guest);
@@ -709,6 +714,7 @@ function drawLive() {
   };
   $('guests').replaceChildren(...[...guests.values()].map((guest) => {
     const li = document.createElement('li');
+    li.dataset.sid = guest.sid;
     const name = document.createElement('b');
     name.textContent = guest.name;
     li.append(name);
@@ -732,6 +738,11 @@ function drawLive() {
         sound.className = 'small';
         li.append(sound);
       }
+    }
+    if (guest.files?.ready) {
+      const send = button('Send files', () => pickFiles(guest.files));
+      send.className = 'small';
+      li.append(send);
     }
     const leave = button('Disconnect', () => removeGuest(guest.sid, 'stopped'));
     leave.className = 'small';

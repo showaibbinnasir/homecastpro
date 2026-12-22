@@ -12,6 +12,8 @@ Cast one Windows PC's screen and sound to another on the same Wi-Fi, or use the 
 
 The first second display installs the [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) on the main PC, after Windows asks for permission. Remove it with the **Second display driver** button.
 
+To send files, press **Send files** while connected, or drag them onto the picture or onto a device in the list. They arrive in the Homecast folder in Downloads.
+
 ## How it works
 
 | File | What it does |
@@ -19,7 +21,9 @@ The first second display installs the [Virtual Display Driver](https://github.co
 | `src/net.js` | Finds PCs (UDP 47801) and runs the password-protected control channel (TCP 47800) |
 | `src/displays.js` | Switches virtual displays on and off through the Windows display API |
 | `src/main.js` | Windows, settings and permissions |
-| `src/ui/` | The interface, and the encrypted WebRTC video and sound |
+| `src/ui/app.js` | The interface, and the encrypted WebRTC video and sound |
+| `src/ui/files.js` | Sends files over the same encrypted connection |
+| `src/received-files.js` | Saves received files safely |
 | `driver/` | The unmodified signed display driver, its setup script and licences |
 
 The password is never sent. Each side proves it knows it, and five wrong tries lock a PC out for a minute.
