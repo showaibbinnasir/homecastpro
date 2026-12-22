@@ -58,7 +58,21 @@ const seen = {};
 
   // the app's own photo picker
   await p.click('#send-media'); await sleep(4000); await picture('android-picker.png');
-  const picked = await device.tap({ desc: /^(Photo|Media) taken/ }).then(async () => { await sleep(1000); await device.tap({ text: /^(Add|Done)/ }); return true; }).catch((e) => { console.log('  picker:', e.message.slice(0, 200)); return false; });
+  const nodes = () => [...sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml').matchAll(/<node [^>]*>/g)].map(([n]) => {
+    const get = (k) => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] || '';
+    const [x1, y1, x2, y2] = get('bounds').match(/\d+/g).map(Number);
+    return { label: `${get('text')} ${get('content-desc')}`.trim(), id: get('resource-id'), x: (x1 + x2) >> 1, y: (y1 + y2) >> 1 };
+  });
+  const tap = async (what) => {
+    for (let i = 0; i < 8; i++) {
+      const hit = nodes().find((n) => what.test(n.label));
+      if (hit) { sh(`input tap ${hit.x} ${hit.y}`); return true; }
+      await sleep(1000);
+    }
+    console.log('  not found:', String(what), JSON.stringify(nodes().filter((n) => n.label || /thumb|icon/.test(n.id)).slice(0, 30)));
+    return false;
+  };
+  const picked = await tap(/^(Photo|Image|Media|Video).*(taken|\d{4})/i) && (await sleep(1000), await tap(/^(Add|Done)\b/i));
   if (picked) { await h.waitForSelector('.transfer:has-text("wants to send"):has(button:has-text("Accept"))'); await h.click('.transfer button:has-text("Decline")'); }
   check('the photo picker opens and sends', picked);
   if (!picked) sh('input keyevent BACK');

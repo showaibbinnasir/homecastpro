@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+- New: Homecast for Android phones and tablets. Install the file ending in .apk from this page, or press **Add a phone** in Homecast on the PC and scan the code.
+- Send photos, videos, music and any other file between phone and PC. Share from any app on the phone, such as the gallery, straight to the PC.
+- Photos and videos from the PC appear in the phone's gallery.
+- See the PC's screen on the phone, or use the phone or tablet as a second display.
+- Show the phone's screen on the PC in its own window, with sound from apps that allow it.
+- The PC is asked separately before a phone can see its screen or show its own.
+
+On the phone, Android asks you to allow installing apps from your browser the first time. The phone app then offers updates by itself.
+
 ## 1.3.0
 
 - Homecast now updates itself. It looks for a new version when it opens and asks before updating.

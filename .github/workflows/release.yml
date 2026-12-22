@@ -114,6 +114,14 @@ jobs:
       - name: Build the APK
         working-directory: android
         run: JAVA_HOME=$JAVA_HOME_17_X64 ./gradlew --no-daemon --console=plain assembleDebug assembleRelease
+      - name: Check that signing works, with a throwaway key
+        run: |
+          node build/release-notes.js
+          export ANDROID_KEY_PASSWORD=throwaway
+          keytool -genkeypair -keystore /tmp/k -storetype PKCS12 -alias homecast -keyalg RSA -validity 1 -dname CN=Test -storepass throwaway
+          mkdir -p /tmp/signed
+          ANDROID_KEY=$(base64 -w0 /tmp/k) android/package.sh android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/signed
+          ls -l /tmp/signed
       - run: sudo apt-get update -q && sudo apt-get install -y -q xvfb x11-xserver-utils python3-xlib
       - name: Let the emulator use hardware acceleration
         run: |
@@ -164,15 +172,32 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: steps.version.outputs.new
         with: { name: installer, path: release }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: steps.version.outputs.new
+        with: { name: apk-unsigned, path: unsigned }
+      - name: Sign the APK
+        if: steps.version.outputs.new
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # The public fingerprint of Homecast's key.
+          ANDROID_CERT: f6079a25396f52740e1f5267117b1376245d08b70ecf7873075e660906025f92
+        run: |
+          if [ -z "$ANDROID_KEY" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Add the ANDROID_KEY and ANDROID_KEY_PASSWORD secrets (Settings, Secrets and variables, Actions), then re-run this job."
+            exit 1
+          fi
+          node build/release-notes.js
+          android/package.sh unsigned/app-release-unsigned.apk release
       - name: Publish
         if: steps.version.outputs.new
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           node build/release-notes.js
-          for f in "Homecast-Setup-$VERSION.exe" "Homecast-Setup-$VERSION.exe.blockmap" latest.yml; do test -s "release/$f"; done
+          for f in "Homecast-Setup-$VERSION.exe" "Homecast-Setup-$VERSION.exe.blockmap" latest.yml "Homecast-$VERSION.apk" android.json; do test -s "release/$f"; done
           grep -qx "version: $VERSION" release/latest.yml
-          (cd release && sha256sum *.exe > SHA256SUMS.txt)
+          (cd release && sha256sum *.exe *.apk > SHA256SUMS.txt)
           # Uploaded as a draft first, so installed copies never see a half-finished release.
           gh release create "v$VERSION" release/* --draft --target "$GITHUB_SHA" --title "Homecast $VERSION" --notes-file build/release-notes.md
           gh release edit "v$VERSION" --draft=false --latest
