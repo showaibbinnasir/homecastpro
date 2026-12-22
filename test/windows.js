@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const { execFileSync } = require('child_process');
 const { open, check, finish, sleep, shot } = require('./helpers');
 
@@ -52,6 +54,8 @@ const frames = (w) => w.evaluate(async () => {
   const ok = await ended;
   check('driver set up and second display started', ok, `${await h.textContent('#toast')} | ${JSON.stringify(await h.evaluate(() => api['display-status']()))}`);
   console.log('displays now:', desktop());
+  const log = path.join(process.env.ProgramFiles, 'Homecast Display Driver', 'setup.log');
+  if (!ok && fs.existsSync(log)) console.log(fs.readFileSync(log, 'utf8'));
   if (ok) {
     await live(b);
     check('Windows has one more display', desktop().length === before + 1);

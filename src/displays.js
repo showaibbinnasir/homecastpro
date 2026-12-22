@@ -224,8 +224,10 @@ function runSetup(action) {
   const quoted = path.join(folder, 'setup.ps1').replace(/'/g, "''");
   const command = "try { $p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList "
     + `('-NoProfile -ExecutionPolicy Bypass -File "' + '${quoted}' + '" ${action}'); exit $p.ExitCode } catch { exit 99 }`;
+  // A module path inherited from PowerShell 7 stops Windows PowerShell loading its own modules.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'));
   return new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { windowsHide: true },
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { windowsHide: true, env },
       (error) => resolve(error ? (Number.isInteger(error.code) ? error.code : 98) : 0));
   });
 }
