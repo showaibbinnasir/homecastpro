@@ -109,7 +109,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22, cache: npm }
-      - run: npm ci && node node_modules/electron/install.js
+      - run: npm ci && node node_modules/electron/install.js && npx playwright install android
       - run: node phone/build.js
       - name: Build the APK
         working-directory: android

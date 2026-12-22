@@ -356,7 +356,10 @@ api.on('request', (request) => {
 // A device that is already connected asks for something more.
 function askLater(guest, want) {
   if (!WANTS.includes(want) || want === 'screen') return;
-  if (want === 'files') { switchMode(guest, 'files'); return; } // only gives something up
+  if (want === 'files') { // only gives something up, so no question
+    if (guest.busy) guest.backToFiles = true; else switchMode(guest, 'files');
+    return;
+  }
   if (want === 'show' && guest.mayShow) { api.send(guest.sid, { t: 'show-ok' }); return; }
   if (want === guest.mode || guest.busy || asking?.sid === guest.sid || requests.some((r) => r.sid === guest.sid)) return;
   const request = { sid: guest.sid, name: guest.name, want, later: true, until: Date.now() + 45000 };
@@ -714,6 +717,7 @@ async function switchMode(guest, mode, { sourceId, sound } = {}) {
   }
   guest.busy = false;
   drawLive();
+  if (guest.backToFiles) { guest.backToFiles = false; switchMode(guest, 'files'); }
 }
 
 // ---------- a phone's own screen, shown here in its own window ----------

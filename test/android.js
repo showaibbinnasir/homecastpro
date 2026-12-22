@@ -22,6 +22,7 @@ const seen = {};
 (async () => {
   adb('install', '-r', '-g', APK);
   sh('settings put system screen_off_timeout 1800000');
+  sh('settings put secure immersive_mode_confirmations confirmed'); // Android's one-time full-screen tip
   const H = await open('Main PC', { app: standIn() }); const h = H.w;
   await addTone(h);
   const [device] = await _android.devices(); device.setDefaultTimeout(30000);
