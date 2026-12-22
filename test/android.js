@@ -18,6 +18,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'homecast-android-'));
 const hash = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const make = (name, bytes) => { const f = path.join(dir, name); fs.writeFileSync(f, bytes); return f; };
 
+const seen = {};
 (async () => {
   adb('install', '-r', '-g', APK);
   sh('settings put system screen_off_timeout 1800000');
@@ -29,6 +30,7 @@ const make = (name, bytes) => { const f = path.join(dir, name); fs.writeFileSync
   const p = await (await device.webView({ pkg: PKG })).page(); p.setDefaultTimeout(30000);
   p.on('pageerror', (e) => check('no script errors on the phone', false, e.message));
   p.on('console', (m) => { if (m.type() === 'error') console.log('  [phone]', m.text().slice(0, 300)); });
+  seen.phone = p; seen.pc = h;
   const picture = async (name) => { fs.writeFileSync(shot(name), await device.screenshot()); };
   const allow = async (words) => { await h.waitForSelector(`#permission[open]:has-text("${words}")`); await h.waitForSelector('#allow:enabled'); await h.click('#allow'); };
   await p.waitForSelector('#empty'); await sleep(1500); await picture('android-home.png');
@@ -46,7 +48,8 @@ const make = (name, bytes) => { const f = path.join(dir, name); fs.writeFileSync
   adb('push', photo, `/sdcard/Pictures/photo${tag}.jpg`);
   sh(`content call --uri content://media --method scan_volume --arg external_primary`); await sleep(2500);
   const id = /_id=(\d+)/.exec(sh(`content query --uri content://media/external/images/media --projection _id:_display_name | grep photo${tag}`))[1];
-  sh(`am start -a android.intent.action.SEND -t image/jpeg --eu android.intent.extra.STREAM content://media/external/images/media/${id} --grant-read-uri-permission -n ${PKG}/.MainActivity`);
+  // A real Share button passes on the right to read the file. From the command line, only the address given with -d does.
+  sh(`am start -a android.intent.action.SEND -t image/jpeg -d content://media/external/images/media/${id} --eu android.intent.extra.STREAM content://media/external/images/media/${id} --grant-read-uri-permission -n ${PKG}/.MainActivity`);
   await h.waitForSelector(`.transfer:has-text("wants to send photo${tag}.jpg")`); await h.click('.transfer button:has-text("Accept")');
   await p.waitForSelector('.transfer:has-text("Sent")');
   const downloads = path.join(await H.app.evaluate(({ app }) => app.getPath('downloads')), 'Homecast');
@@ -120,8 +123,10 @@ const make = (name, bytes) => { const f = path.join(dir, name); fs.writeFileSync
   for (let i = 0; i < 30 && !asked; i++) { await sleep(1000); asked = /packageinstaller/i.test(sh('dumpsys activity activities | grep -E "ResumedActivity"')); }
   await picture('android-install.png'); check('and Android asks to install it', asked);
   await device.close(); await finish(H);
-})().catch((e) => {
+})().catch(async (e) => {
   console.log('FAIL', e.message.slice(0, 900));
+  for (const [name, w] of Object.entries(seen)) console.log(`  ${name} shows:`, await w.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 700)).catch((x) => x.message.slice(0, 200)));
+  try { console.log('  on screen:', sh('dumpsys activity activities | grep -E "ResumedActivity"')); } catch { /* no emulator */ }
   try { fs.writeFileSync(shot('android-failed.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e9 })); console.log(adb('logcat', '-d', '-t', '4000').split('\n').filter((l) => /AndroidRuntime|Homecast|FATAL|chromium.*ERROR|org\.webrtc.*(E |rror)/.test(l)).slice(-60).join('\n')); } catch { /* no emulator */ }
   process.exit(1);
 });
