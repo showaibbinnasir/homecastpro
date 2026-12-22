@@ -1,0 +1,35 @@
+name: Debug driver setup
+on: { push: { branches: [fix-driver-setup] } }
+permissions: { contents: read }
+jobs:
+  d:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - shell: powershell
+        run: |
+          $s = Get-AuthenticodeSignature driver/MttVDD.cat
+          $st = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher','LocalMachine'); $st.Open('ReadWrite'); $st.Add($s.SignerCertificate); $st.Close()
+      - shell: powershell
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File driver\setup.ps1 install; "exit $LASTEXITCODE"
+          Get-Content "$env:ProgramFiles\Homecast Display Driver\*.log","$env:ProgramFiles\Homecast Display Driver\log.txt" -ErrorAction SilentlyContinue
+          Get-PnpDevice -Class Display | Format-List *Id,Status,Problem*
+          exit 0
+      - shell: powershell
+        timeout-minutes: 5
+        run: |
+          Invoke-WebRequest https://github.com/nefarius/nefcon/releases/download/v1.14.0/nefcon_v1.14.0.zip -OutFile n.zip; Expand-Archive n.zip n
+          $n = "$pwd\n\x64\nefconc.exe"
+          & $n --help
+          echo "== create"; & $n --verbose --create-device-node --class-name Display --class-guid 4D36E968-E325-11CE-BFC1-08002BE10318 --hardware-id Root\MttVDD; "rc $LASTEXITCODE"
+          echo "== install"; & $n --verbose --install-driver --inf-path "$pwd\driver\MttVDD.inf"; "rc $LASTEXITCODE"
+          Start-Sleep 5
+          pnputil /enum-devices /class Display
+          Get-PnpDevice -Class Display,Monitor | Format-Table -Auto Status,Problem,InstanceId,FriendlyName
+          Get-Content C:\Windows\INF\setupapi.dev.log -Tail 60
+          exit 0

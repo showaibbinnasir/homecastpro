@@ -7,8 +7,13 @@ $mark = 'HKLM:\SOFTWARE\Homecast'
 $hwid = 'Root\MttVDD'
 $guid = '4D36E968-E325-11CE-BFC1-08002BE10318'
 
+function Log([string]$Text) {
+    try { Add-Content -Path (Join-Path $home2 'setup.log') -Value "$(Get-Date -Format s) $Text" } catch { }
+}
+
 function Nefcon([string]$Line) {
     $p = Start-Process -FilePath (Join-Path $home2 'nefconw.exe') -ArgumentList $Line -WorkingDirectory $home2 -Wait -PassThru -WindowStyle Hidden
+    Log "nefcon $($Line.Split(' ')[0]) returned $($p.ExitCode)"
     return $p.ExitCode
 }
 
@@ -38,6 +43,7 @@ if ($Action -eq 'install') {
         if ($code -notin 0, 3010) { throw "install $code" }
         exit $code
     } catch {
+        Log "failed: $_"
         if ($made) {
             Nefcon "--remove-device-node --class-guid $guid --hardware-id $hwid" | Out-Null
             Remove-Item -Force -Recurse $conf, $mark -ErrorAction SilentlyContinue
