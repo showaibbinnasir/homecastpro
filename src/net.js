@@ -200,7 +200,7 @@ class Net extends EventEmitter {
         if (channel) {
           const message = channel.open(m);
           if (!message) return ws.terminate();
-          if (channel.approved || ['end', 'screen', 'want'].includes(message.t)) this.emit('message', channel.id, message);
+          if (channel.approved || ['end', 'screen'].includes(message.t)) this.emit('message', channel.id, message);
           return;
         }
         if (this.lockedOut(ip)) return refuse('locked');
@@ -225,7 +225,9 @@ class Net extends EventEmitter {
         channel = new Channel(crypto.randomUUID(), ws, 'host', Buffer.from(hmac(hello.key, 'session', ...parts), 'hex'));
         this.channels.set(channel.id, channel);
         approval = setTimeout(() => { if (!channel.approved) this.deny(channel.id, 'unanswered'); }, APPROVAL_MS);
-        this.emit('request', { sid: channel.id, name: hello.name, address: ip, seconds: APPROVAL_MS / 1000 });
+        // What the device wants to do comes with its proof, so the right question is asked from the start.
+        const want = typeof m.want === 'string' && same(m.wantProof, hmac(hello.key, 'want', ...parts, m.want)) ? m.want : 'screen';
+        this.emit('request', { sid: channel.id, want, name: hello.name, address: ip, seconds: APPROVAL_MS / 1000 });
       } catch {
         ws.terminate();
       }

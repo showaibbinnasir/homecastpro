@@ -76,7 +76,9 @@ class Link {
       const parts = [nonce, m.nonce, id, name];
       live.expected = await Link.hmac(key, 'host', ...parts);
       live.session = (await Link.hmac(key, 'session', ...parts)).match(/../g).map((h) => parseInt(h, 16));
-      native.send(live.id, JSON.stringify({ proof: await Link.hmac(key, 'viewer', ...parts) }));
+      native.send(live.id, JSON.stringify({
+        proof: await Link.hmac(key, 'viewer', ...parts), want: 'files', wantProof: await Link.hmac(key, 'want', ...parts, 'files'),
+      }));
       return;
     }
     // The PC must prove it knows the password too, so a fake PC cannot pose as it.

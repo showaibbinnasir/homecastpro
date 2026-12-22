@@ -178,7 +178,6 @@ function startSession({ id, name }) {
   const pc = new RTCPeerConnection();
   const session = { id, name, pc, ice: [], ready: false, mode: 'files', files: null, sound: false, showing: false };
   view = session;
-  link.send({ t: 'want', value: 'files' });
   link.send({ t: 'screen', ...comfortableSize() });
   pc.ondatachannel = ({ channel }) => { if (channel.label === 'files' && !session.files) session.files = new FileLine(session, channel); };
   pc.onicecandidate = (e) => { if (e.candidate) link.send({ t: 'ice', candidate: e.candidate.toJSON() }); };

@@ -126,7 +126,6 @@ async function connect(device, password, remember) {
   $('waiting-title').textContent = `Waiting for ${result.name}`;
   $('waiting-text').textContent = 'Someone there needs to press Allow.';
   startViewing(result);
-  api.send(result.sid, { t: 'want', value: 'screen' });
   api.send(result.sid, { t: 'screen', ...result.size }); // so a second display can match this screen
 }
 function cancelWaiting() {
@@ -307,7 +306,6 @@ function stopViewing(reason) {
 const guests = new Map(); // sid -> guest
 const captures = new Map(); // sourceId -> { stream, users, tallest }, shared by guests showing the same screen
 const screenSizes = new Map(); // sid -> size of that device's own screen
-const wants = new Map(); // sid -> what the device asked to do
 const requests = [];
 let asking = null;
 let countdownTimer;
@@ -350,16 +348,10 @@ const isPlain = (want) => want === 'files' || want === 'show';
 
 api.on('request', (request) => {
   request.until = Date.now() + request.seconds * 1000;
-  setTimeout(() => { // what it wants arrives just after the password is accepted
-    if (request.gone) return;
-    request.want = wants.get(request.sid) || 'screen';
-    requests.push(request);
-    nextRequest();
-  }, 250);
-  arriving.add(request);
-  setTimeout(() => arriving.delete(request), 300);
+  if (!WANTS.includes(request.want)) request.want = 'screen';
+  requests.push(request);
+  nextRequest();
 });
-const arriving = new Set();
 
 // A device that is already connected asks for something more.
 function askLater(guest, want) {
@@ -865,7 +857,6 @@ let queue = Promise.resolve();
 api.on('message', (sid, message) => {
   queue = queue.then(async () => {
     if (message.t === 'screen') noteScreen(sid, message);
-    else if (message.t === 'want') { if (WANTS.includes(message.value)) wants.set(sid, message.value); }
     else if (view?.sid === sid) await viewerMessage(message);
     else if (guests.has(sid)) await hostMessage(guests.get(sid), message);
   }).catch((error) => {
@@ -879,8 +870,6 @@ api.on('closed', (sid) => {
     if (view?.sid === sid) finish(view, `Lost the connection to ${view.name}`);
     removeGuest(sid, 'ended');
     screenSizes.delete(sid);
-    wants.delete(sid);
-    for (const r of arriving) if (r.sid === sid) r.gone = true;
     const i = requests.findIndex((r) => r.sid === sid);
     if (i >= 0) requests.splice(i, 1);
     if (asking?.sid === sid) { toast(`${asking.name} is no longer waiting`); closePermission(); }
